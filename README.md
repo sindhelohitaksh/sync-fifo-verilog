@@ -15,9 +15,37 @@ Parameterized single-clock synchronous FIFO in Verilog with a self-checking test
 - Simultaneous read and write support when neither `full` nor `empty`
 - Self-checking testbench (`tb_sync_fifo.v`) with directed corner cases, 20,000 random cycles (`DEPTH=16` and `DEPTH=4`), and 4 `BUG_x` mutations
 
+## Directory Structure
+
+```text
+sync-fifo-verilog/
+├── .github/
+│   └── workflows/
+│       └── test.yml          # CI workflow running make test and make mutate
+├── docs/
+│   ├── README.md             # Documentation index
+│   ├── block_diagram.svg     # RTL block diagram (pointers, memory, status logic)
+│   ├── diagram.png           # High-level architecture diagram
+│   ├── test_plan.md          # Functional (T1-T10) and mutation (BUG_1-BUG_4) matrix
+│   └── waveform.png          # Simulated VCD waveform capture (0 ns - 470 ns)
+├── rtl/
+│   └── sync_fifo.v           # Parameterized synchronous FIFO RTL
+├── tb/
+│   └── tb_sync_fifo.v        # Self-checking testbench with scoreboard
+├── .gitattributes            # Line-ending rules (LF for Verilog/Makefile/docs)
+├── .gitignore                # Ignores build/ and simulation artifacts
+├── LICENSE                   # MIT License
+├── Makefile                  # sim, test, mutate, lint, wave, clean targets
+└── README.md                 # Project datasheet and verification summary
+```
+
 ## Block Diagram
 
 ![sync_fifo block diagram](docs/block_diagram.svg)
+
+### Architecture Overview
+
+![sync_fifo architecture diagram](docs/diagram.png)
 
 ## Parameters
 
