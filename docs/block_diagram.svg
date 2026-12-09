@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="340" viewBox="0 0 760 340" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+  <rect width="760" height="340" fill="#ffffff"/>
+  <rect x="170" y="24" width="420" height="292" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="2"/>
+  <text x="380" y="48" text-anchor="middle" font-size="14" font-weight="bold" fill="#0f172a">sync_fifo #(DATA_W=8, DEPTH=16, ADDR_W=$clog2(DEPTH))</text>
+
+  <!-- Control block -->
+  <rect x="200" y="72" width="165" height="118" rx="4" fill="#e2e8f0" stroke="#334155" stroke-width="1.5"/>
+  <text x="282" y="94" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">Control &amp; Pointers</text>
+  <text x="282" y="118" text-anchor="middle" font-size="11" fill="#334155">wr_ptr[ADDR_W:0]</text>
+  <text x="282" y="138" text-anchor="middle" font-size="11" fill="#334155">rd_ptr[ADDR_W:0]</text>
+  <text x="282" y="162" text-anchor="middle" font-size="10" fill="#475569">do_wr = wr_en &amp;&amp; !full</text>
+  <text x="282" y="177" text-anchor="middle" font-size="10" fill="#475569">do_rd = rd_en &amp;&amp; !empty</text>
+
+  <!-- Memory block -->
+  <rect x="405" y="72" width="160" height="118" rx="4" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+  <text x="485" y="94" text-anchor="middle" font-size="12" font-weight="bold" fill="#0c4a6e">Memory Array</text>
+  <text x="485" y="120" text-anchor="middle" font-size="11" fill="#0369a1">mem[0:DEPTH-1]</text>
+  <text x="485" y="140" text-anchor="middle" font-size="11" fill="#0369a1">DATA_W x DEPTH</text>
+  <text x="485" y="168" text-anchor="middle" font-size="10" fill="#075985">registered rd_data</text>
+
+  <!-- Status block -->
+  <rect x="200" y="214" width="365" height="80" rx="4" fill="#ecfdf5" stroke="#047857" stroke-width="1.5"/>
+  <text x="382" y="236" text-anchor="middle" font-size="12" font-weight="bold" fill="#064e3b">Combinational Status Logic</text>
+  <text x="382" y="256" text-anchor="middle" font-size="11" fill="#065f46">empty = (wr_ptr == rd_ptr)    count = wr_ptr - rd_ptr</text>
+  <text x="382" y="276" text-anchor="middle" font-size="11" fill="#065f46">full = (wr_ptr[ADDR_W-1:0] == rd_ptr[ADDR_W-1:0]) &amp;&amp; (wr_ptr[ADDR_W] != rd_ptr[ADDR_W])</text>
+
+  <!-- Left Inputs -->
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L7,3 z" fill="#1e293b"/>
+    </marker>
+  </defs>
+
+  <line x1="25" y1="90" x2="198" y2="90" stroke="#1e293b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="25" y="84" font-size="11" fill="#0f172a">clk</text>
+
+  <line x1="25" y1="115" x2="198" y2="115" stroke="#1e293b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="25" y="109" font-size="11" fill="#0f172a">rst_n</text>
+
+  <line x1="25" y1="145" x2="198" y2="145" stroke="#1e293b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="25" y="139" font-size="11" fill="#0f172a">wr_en</text>
+
+  <line x1="25" y1="172" x2="198" y2="172" stroke="#1e293b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="25" y="166" font-size="11" fill="#0f172a">rd_en</text>
+
+  <path d="M 25 202 L 385 202 L 385 112 L 403 112" fill="none" stroke="#1e293b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="25" y="196" font-size="11" fill="#0f172a">wr_data[DATA_W-1:0]</text>
+
+  <!-- Internal links -->
+  <line x1="365" y1="138" x2="403" y2="138" stroke="#1e293b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="282" y1="190" x2="282" y2="212" stroke="#1e293b" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Right Outputs -->
+  <line x1="565" y1="130" x2="732" y2="130" stroke="#1e293b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="598" y="124" font-size="11" fill="#0f172a">rd_data[DATA_W-1:0]</text>
+
+  <line x1="565" y1="232" x2="732" y2="232" stroke="#1e293b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="612" y="226" font-size="11" fill="#0f172a">full</text>
+
+  <line x1="565" y1="256" x2="732" y2="256" stroke="#1e293b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="612" y="250" font-size="11" fill="#0f172a">empty</text>
+
+  <line x1="565" y1="280" x2="732" y2="280" stroke="#1e293b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="612" y="274" font-size="11" fill="#0f172a">count[ADDR_W:0]</text>
+</svg>
