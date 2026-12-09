@@ -1,4 +1,4 @@
-# M1 Synchronous FIFO (built on M0 Test Harness)
+# Synchronous FIFO (M1) built on the M0 reusable test harness
 
 MODULE         ?= sync_fifo
 SEED           ?= 1
@@ -11,6 +11,7 @@ TB             ?= tb/tb_$(MODULE).v
 IVERILOG       ?= iverilog
 VVP            ?= vvp
 GTKWAVE        ?= gtkwave
+VERILATOR      ?= verilator
 IVERILOG_FLAGS ?= -g2012 -Wall
 EXTRA_FLAGS    ?=
 
@@ -19,18 +20,20 @@ SIM_BIN        := $(BUILD_DIR)/sim.out
 VCD_FILE       := $(BUILD_DIR)/dump.vcd
 LOG_FILE       := $(BUILD_DIR)/run.log
 
-.PHONY: help sim wave test clean
+BUGS           := BUG_1 BUG_2 BUG_3 BUG_4
+
+.PHONY: help sim wave lint test mutate clean
 
 help:
-	@echo "M1 Synchronous FIFO Test Harness (MODULE=$(MODULE))"
-	@echo "Targets:"
-	@echo "  make help   - List available targets and variables"
-	@echo "  make sim    - Compile and run simulation, writing $(VCD_FILE)"
-	@echo "  make wave   - Open $(VCD_FILE) in GTKWave"
-	@echo "  make test   - Run simulation with $(TIMEOUT_SEC)s timeout; exit 0 only on TEST PASSED"
-	@echo "  make clean  - Remove $(BUILD_DIR)/"
-	@echo "Variables:"
-	@echo "  MODULE=$(MODULE)  SEED=$(SEED)  TIMEOUT_CYCLES=$(TIMEOUT_CYCLES)"
+	@echo "sync_fifo Verification Targets (MODULE=$(MODULE))"
+	@echo "  make help    - List available targets"
+	@echo "  make sim     - Compile and simulate, writing $(VCD_FILE)"
+	@echo "  make wave    - Open $(VCD_FILE) in GTKWave"
+	@echo "  make lint    - Run Verilator lint (skips if verilator is missing)"
+	@echo "  make test    - Run sim under $(TIMEOUT_SEC)s timeout; exit 0 only on TEST PASSED"
+	@echo "  make mutate  - Run make test for each BUG_x macro and require TEST FAILED"
+	@echo "  make clean   - Remove $(BUILD_DIR)/"
+	@echo "Variables: MODULE=$(MODULE)  SEED=$(SEED)  TIMEOUT_CYCLES=$(TIMEOUT_CYCLES)"
 
 sim:
 	@mkdir -p $(BUILD_DIR)
@@ -40,6 +43,13 @@ sim:
 wave:
 	@if [ ! -f $(VCD_FILE) ]; then echo "No VCD found at $(VCD_FILE). Run 'make sim' first."; exit 1; fi
 	$(GTKWAVE) $(VCD_FILE) &
+
+lint:
+	@if command -v $(VERILATOR) >/dev/null 2>&1; then \
+		$(VERILATOR) --lint-only -Wall $(SRCS); \
+	else \
+		echo "verilator not found; skipping lint."; \
+	fi
 
 test:
 	@mkdir -p $(BUILD_DIR)
@@ -57,6 +67,26 @@ test:
 	fi; \
 	tr -d '\r' < $(LOG_FILE) | grep -qx "TEST PASSED" && \
 	! tr -d '\r' < $(LOG_FILE) | grep -q "TEST FAILED"
+
+mutate:
+	@mkdir -p $(BUILD_DIR)
+	@for bug in $(BUGS); do \
+		echo "=== Mutation: $$bug ==="; \
+		if $(MAKE) --no-print-directory test EXTRA_FLAGS="-D$$bug" > $(BUILD_DIR)/mutate_$$bug.log 2>&1; then \
+			cat $(BUILD_DIR)/mutate_$$bug.log; \
+			echo "MUTATION ESCAPED: $$bug passed make test"; \
+			exit 1; \
+		else \
+			if tr -d '\r' < $(BUILD_DIR)/mutate_$$bug.log | grep -q "TEST FAILED"; then \
+				echo "CAUGHT $$bug: $$(tr -d '\r' < $(BUILD_DIR)/mutate_$$bug.log | grep 'TEST FAILED' | tail -n 1)"; \
+			else \
+				cat $(BUILD_DIR)/mutate_$$bug.log; \
+				echo "MUTATION ERROR: $$bug exited non-zero without TEST FAILED"; \
+				exit 1; \
+			fi; \
+		fi; \
+	done
+	@echo "All $(words $(BUGS)) mutations caught."
 
 clean:
 	rm -rf $(BUILD_DIR)
