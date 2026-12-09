@@ -103,7 +103,7 @@ Simulated VCD trace (`0 ns` to `470 ns`) rendered from `build/dump.vcd` (`iveril
 
 ## Hardest Bug
 
-TODO: Document the trickiest bug encountered while building or verifying this module.
+The bug I found in the testbench was that my fill and drain loops were depending on the DUT's own outputs, like `empty` and `count`. That's a problem because if even one status flag like `empty` or `full` is broken, the loop condition never finishes, so the testbench just keeps running until it hits the 100,000-cycle watchdog timeout and fails there. To fix it, I switched those `while` loops to bounded `for` loops using the testbench's own expected count (up to the FIFO `DEPTH`, like 16), so it always stops after a fixed number of cycles and reports the actual mismatch right away.
 
 ## License
 
