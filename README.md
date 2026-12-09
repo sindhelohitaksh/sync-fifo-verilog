@@ -1,76 +1,110 @@
-# Synchronous FIFO (`sync_fifo`)
+# sync-fifo-verilog
 
-Single-clock parameterized FIFO (`DATA_W`, `DEPTH`) with synchronous active-low reset, registered read output, `full`/`empty` status flags, and word `count`. Built on the M0 reusable test harness.
+[![test](../../actions/workflows/test.yml/badge.svg)](../../actions/workflows/test.yml)
+
+Parameterized single-clock synchronous FIFO in Verilog with a self-checking testbench and mutation verification.
+
+**Status:** Done (`make test`, `make mutate`, and `make lint` pass locally).
+
+## Features
+
+- Parameterized word width (`DATA_W`) and power-of-2 depth (`DEPTH >= 2`)
+- Synchronous active-low reset (`rst_n`)
+- Full, empty, and occupancy `count` outputs using `(ADDR_W + 1)`-bit pointers
+- Safe overflow/underflow handling (writes when `full` and reads when `empty` are ignored)
+- Simultaneous read and write support when neither `full` nor `empty`
+- Self-checking testbench (`tb_sync_fifo.v`) with directed corner cases, 20,000 random cycles (`DEPTH=16` and `DEPTH=4`), and 4 `BUG_x` mutations
 
 ## Block Diagram
 
-```mermaid
-flowchart LR
-    WR["wr_en / wr_data[DATA_W-1:0]"] --> CTRL["Control & Pointers<br/>wr_ptr[ADDR_W:0], rd_ptr[ADDR_W:0]"]
-    RD["rd_en"] --> CTRL
-    CLK["clk, rst_n"] --> CTRL
-    CTRL --> MEM["mem[0:DEPTH-1]<br/>(DATA_W x DEPTH)"]
-    MEM --> RDATA["rd_data[DATA_W-1:0] (registered)"]
-    CTRL --> FLAGS["empty, full, count[ADDR_W:0]"]
-```
+![sync_fifo block diagram](docs/block_diagram.svg)
 
 ## Parameters
 
 | Parameter | Default | Description |
 | :--- | :--- | :--- |
-| `DATA_W` | `8` | Width of each word in bits |
-| `DEPTH` | `16` | Number of entries (must be a power of 2, `>= 2`) |
-| `ADDR_W` | `$clog2(DEPTH)` | Derived memory index width |
+| `DATA_W` | `8` | Data word width in bits |
+| `DEPTH` | `16` | Number of FIFO entries (power of 2, `>= 2`) |
+| `ADDR_W` | `$clog2(DEPTH)` | Derived memory address width |
 
 ## Ports
 
-| Port | Dir | Width | Description |
+| Port | Direction | Width | Description |
 | :--- | :--- | :--- | :--- |
-| `clk` | `input` | `1` | System clock (rising edge) |
+| `clk` | `input` | `1` | Rising-edge clock |
 | `rst_n` | `input` | `1` | Synchronous active-low reset |
-| `wr_en` | `input` | `1` | Write request (ignored when `full == 1`) |
-| `wr_data` | `input` | `DATA_W` | Word to push |
-| `rd_en` | `input` | `1` | Read request (ignored when `empty == 1`) |
-| `rd_data` | `output reg` | `DATA_W` | Word popped (valid 1 cycle after accepted `rd_en`) |
-| `full` | `output` | `1` | `1` when `(wr_ptr[ADDR_W-1:0] == rd_ptr[ADDR_W-1:0]) && (wr_ptr[ADDR_W] != rd_ptr[ADDR_W])` |
-| `empty` | `output` | `1` | `1` when `wr_ptr == rd_ptr` |
-| `count` | `output` | `ADDR_W+1` | Number of stored words (`0` to `DEPTH`) |
+| `wr_en` | `input` | `1` | Write enable (ignored when `full == 1`) |
+| `wr_data` | `input` | `DATA_W` | Data word to write |
+| `rd_en` | `input` | `1` | Read enable (ignored when `empty == 1`) |
+| `rd_data` | `output reg` | `DATA_W` | Registered read output (valid 1 cycle after accepted `rd_en`) |
+| `full` | `output` | `1` | High when `count == DEPTH` |
+| `empty` | `output` | `1` | High when `count == 0` |
+| `count` | `output` | `ADDR_W+1` | Current number of stored entries (`0` to `DEPTH`) |
 
-## Behavior & Timing
+## Behavior
 
-- **Reset (`!rst_n`):** Sampled on `posedge clk`; clears `wr_ptr`, `rd_ptr`, and `rd_data` to `0` (`empty=1`, `full=0`, `count=0`). Memory array contents are not cleared.
-- **Write latency:** Accepted on the `posedge clk` where `wr_en && !full`; `full`, `empty`, and `count` update immediately after that clock edge.
-- **Read latency (1 cycle):** When `rd_en && !empty` at `posedge clk`, `rd_data` updates right after that clock edge and holds its value if subsequent cycles have no accepted read.
-- **Simultaneous read & write:**
-  - Neither full nor empty: both read and write execute (`count` unchanged).
-  - When empty: only the write executes (`rd_data` unchanged).
-  - When full: only the read executes (write ignored).
+- **Reset:** Sampled on `posedge clk` when `rst_n == 0`. Clears `wr_ptr`, `rd_ptr`, and `rd_data` to `0`, giving `empty = 1`, `full = 0`, `count = 0`. Memory contents are not cleared.
+- **Write latency:** A write (`wr_en && !full`) takes effect on the rising edge of `clk`; `full`, `empty`, and `count` update immediately after that edge.
+- **Read latency (1 cycle):** When `rd_en && !empty` is sampled at `posedge clk`, `rd_data` updates immediately after that edge and holds its value on cycles without an accepted read.
+- **Simultaneous `wr_en` and `rd_en`:**
+  - Neither `full` nor `empty`: both write and read execute; `count` stays constant.
+  - `empty == 1`: only the write executes; `rd_data` holds its value.
+  - `full == 1`: only the read executes; `wr_data` is ignored.
 
-### Fill and Drain Waveform (Worked Example)
+## Commands
 
-```text
-Cycle  :   0 (rst) |   1    |   2    |   3    |   4    |   5
-wr_en  :     0     |   1    |   1    |   0    |   0    |   0
-wr_data:     -     |  0xA1  |  0xB2  |   -    |   -    |   -
-rd_en  :     0     |   0    |   0    |   1    |   1    |   1
-rd_data:   0x00    |  0x00  |  0x00  |  0xA1  |  0xB2  |  0xB2 (hold)
-count  :     0     |   1    |   2    |   1    |   0    |   0
-empty  :     1     |   0    |   0    |   0    |   1    |   1
-full   :     0     |   0    |   0    |   0    |   0    |   0
-```
-
-## Run Commands
+Works in MSYS2/Git Bash/WSL (and PowerShell once `iverilog`, `vvp`, and `make` are on `PATH`):
 
 ```sh
-make test          # Compile with iverilog -g2012, run timeout-guarded sim, check TEST PASSED
-make sim           # Compile and run, generating build/dump.vcd
-make wave          # Open build/dump.vcd in GTKWave
-make clean         # Delete build/
+make test      # Compile with iverilog -g2012 -Wall, run under 60s timeout, verify TEST PASSED
+make mutate    # Run make test with BUG_1..BUG_4 enabled individually; require TEST FAILED
+make lint      # Run Verilator lint (skips cleanly if verilator is not installed)
+make sim       # Compile and run simulation, dumping build/dump.vcd
+make wave      # Open build/dump.vcd in GTKWave
+make clean     # Remove build/
 ```
 
-See [docs/test_plan.md](docs/test_plan.md) for the complete verification matrix.
+## Test Results
+
+Verified locally with Icarus Verilog `13.0`, GNU Make `4.4.1`, and Verilator `5.054`:
+
+- `make lint`: passed with 0 warnings/errors.
+- `make test`: exited `0`, printing `TEST PASSED` across all 10 test groups:
+  - `[PASS] T1 Reset state (DEPTH=16 & DEPTH=4)`
+  - `[PASS] T2 Worked example trace`
+  - `[PASS] T3 Fill to DEPTH=16`
+  - `[PASS] T4 Overflow protection and drain`
+  - `[PASS] T5 Underflow protection`
+  - `[PASS] T6 Simultaneous R+W (empty/mid/full)`
+  - `[PASS] T7 Pointer wrap (>2*DEPTH)`
+  - `[PASS] T8 Mid-operation reset`
+  - `[PASS] T9 Random 10000 cycles (DEPTH=16)`
+  - `[PASS] T10 Corner + Random 10000 cycles (DEPTH=4)`
+- `make mutate`: all 4 injected bugs exited non-zero with `TEST FAILED`:
+  - `BUG_1` (write ignores `full`): `28103` errors (`seed=1`)
+  - `BUG_2` (read ignores `empty`): `20902` errors (`seed=1`)
+  - `BUG_3` (inverted `full` MSB check): `76304` errors (`seed=1`)
+  - `BUG_4` (simultaneous R+W drops read): `40274` errors (`seed=1`)
+
+See [docs/test_plan.md](docs/test_plan.md) for the full test and mutation matrix.
+
+## Waveform
+
+Simulated VCD trace (`0 ns` to `470 ns`) rendered from `build/dump.vcd` (`iverilog` + `vvp`):
+
+![sync_fifo waveform](docs/waveform.png)
 
 ## Known Limitations
 
-- `DEPTH` must be a power of 2 and at least `2` (`ADDR_W = $clog2(DEPTH)`).
-- Single clock domain only (for CDC across clock domains, use an async FIFO).
+- Single clock domain only (no CDC synchronization).
+- `DEPTH` must be a power of 2 and `>= 2`.
+- No dedicated `overflow` or `underflow` error outputs; invalid writes/reads are ignored.
+- Synthesis PPA (area, Fmax, power) not measured (`TODO`).
+
+## Hardest Bug
+
+TODO: Document the trickiest bug encountered while building or verifying this module.
+
+## License
+
+[MIT](LICENSE)
