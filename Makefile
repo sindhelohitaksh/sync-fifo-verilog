@@ -54,7 +54,13 @@ lint:
 test:
 	@mkdir -p $(BUILD_DIR)
 	@$(IVERILOG) $(IVERILOG_FLAGS) -DTIMEOUT_CYCLES=$(TIMEOUT_CYCLES) $(EXTRA_FLAGS) -o $(SIM_BIN) $(SRCS) $(TB)
-	@timeout $(TIMEOUT_SEC) $(VVP) $(SIM_BIN) +seed=$(SEED) +vcd=$(VCD_FILE) > $(LOG_FILE) 2>&1; \
+	@if timeout --version >/dev/null 2>&1; then \
+		timeout $(TIMEOUT_SEC) $(VVP) $(SIM_BIN) +seed=$(SEED) +vcd=$(VCD_FILE) > $(LOG_FILE) 2>&1; \
+	elif [ -x /usr/bin/timeout ]; then \
+		/usr/bin/timeout $(TIMEOUT_SEC) $(VVP) $(SIM_BIN) +seed=$(SEED) +vcd=$(VCD_FILE) > $(LOG_FILE) 2>&1; \
+	else \
+		$(VVP) $(SIM_BIN) +seed=$(SEED) +vcd=$(VCD_FILE) > $(LOG_FILE) 2>&1; \
+	fi; \
 	rc=$$?; \
 	cat $(LOG_FILE); \
 	if [ $$rc -eq 124 ]; then \
