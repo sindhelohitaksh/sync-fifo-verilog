@@ -2,7 +2,38 @@
 
 [![test](../../actions/workflows/test.yml/badge.svg)](../../actions/workflows/test.yml)
 
-Parameterized single-clock synchronous FIFO in Verilog with a self-checking testbench and mutation verification.
+Parameterized single-clock synchronous FIFO with full, empty, and occupancy flags plus safe overflow/underflow protection, proven by 10 directed test groups, 20,000 random cycles (`DEPTH=16` and `DEPTH=4`), and 4/4 caught RTL mutations.
+
+**Verified 2026-12-16 (`make test` & `make mutate`):**
+
+```text
+$ make test
+[PASS] T1 Reset state (DEPTH=16 & DEPTH=4)
+[PASS] T2 Worked example trace
+[PASS] T3 Fill to DEPTH=16
+[PASS] T4 Overflow protection and drain
+[PASS] T5 Underflow protection
+[PASS] T6 Simultaneous R+W (empty/mid/full)
+[PASS] T7 Pointer wrap (>2*DEPTH)
+[PASS] T8 Mid-operation reset
+[PASS] T9 Random 10000 cycles (DEPTH=16)
+[PASS] T10 Corner + Random 10000 cycles (DEPTH=4)
+TEST PASSED
+tb/tb_sync_fifo.v:430: $finish called at 203036000 (1ps)
+
+$ make mutate
+=== Mutation: BUG_1 ===
+CAUGHT BUG_1: TEST FAILED: 28103 errors (seed=1)
+=== Mutation: BUG_2 ===
+CAUGHT BUG_2: TEST FAILED: 20902 errors (seed=1)
+=== Mutation: BUG_3 ===
+CAUGHT BUG_3: TEST FAILED: 76304 errors (seed=1)
+=== Mutation: BUG_4 ===
+CAUGHT BUG_4: TEST FAILED: 40274 errors (seed=1)
+All 4 mutations caught.
+```
+
+**Limits:** Single clock domain only (no CDC), synchronous active-low reset only (no async reset or clock enable), power-of-2 `DEPTH >= 2`, and no dedicated overflow/underflow error flags.
 
 **Status:** Done (`make test`, `make mutate`, and `make lint` pass locally).
 
